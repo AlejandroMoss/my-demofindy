@@ -1,8 +1,15 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductForm } from "@/components/admin/product-form";
 import { FormMessage } from "@/components/auth/form-message";
 import { Button } from "@/components/ui/button";
-import { archiveProductAction, deleteProductImageAction, updateProductAction } from "@/lib/admin/actions";
+import { Input } from "@/components/ui/input";
+import {
+  archiveProductAction,
+  deleteProductImageAction,
+  updateProductAction,
+  updateProductStoreStockAction,
+} from "@/lib/admin/actions";
 import { prisma } from "@/lib/db/client";
 import { formatEuroCents } from "@/lib/format";
 
@@ -10,14 +17,14 @@ export const instant = false;
 
 interface PageProps {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ saved?: string }>;
+  searchParams: Promise<{ saved?: string; error?: string }>;
 }
 
 export default async function EditProductPage({ params, searchParams }: PageProps) {
   const { id } = await params;
   const query = await searchParams;
 
-  const [product, brands, categories] = await Promise.all([
+  const [product, brands, categories, stores, storeStocks] = await Promise.all([
     prisma.product.findUnique({
       where: { id },
       select: {
@@ -35,8 +42,11 @@ export default async function EditProductPage({ params, searchParams }: PageProp
     }),
     prisma.brand.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     prisma.category.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    prisma.store.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true, city: true, isActive: true } }),
+    prisma.storeStock.findMany({ where: { productId: id }, select: { storeId: true, quantity: true } }),
   ]);
   if (!product) notFound();
+  const stockByStore = new Map(storeStocks.map((row) => [row.storeId, row.quantity]));
 
   return (
     <section className="space-y-10">
@@ -48,6 +58,7 @@ export default async function EditProductPage({ params, searchParams }: PageProp
       </header>
 
       {query.saved ? <FormMessage tone="success">Cambios guardados.</FormMessage> : null}
+      {query.error ? <FormMessage tone="error">{query.error}</FormMessage> : null}
 
       <ProductForm
         action={updateProductAction}
@@ -85,6 +96,45 @@ export default async function EditProductPage({ params, searchParams }: PageProp
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Stock por tienda</h2>
+        <p className="text-sm text-muted-foreground">
+          Unidades en cada tienda física. Es informativo y no cambia el stock de la venta online.
+        </p>
+        {stores.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            Todavía no hay tiendas. <Link href="/admin/stores/new" className="underline">Crear una tienda</Link>
+          </p>
+        ) : (
+          <form action={updateProductStoreStockAction} className="space-y-3">
+            <input type="hidden" name="productId" value={product.id} />
+            <ul className="divide-y rounded-lg border">
+              {stores.map((store) => (
+                <li key={store.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                  <label htmlFor={`stock-${store.id}`} className="text-sm">
+                    {store.name} · {store.city}
+                    {store.isActive ? "" : " (inactiva)"}
+                  </label>
+                  <Input
+                    id={`stock-${store.id}`}
+                    name={`stock-${store.id}`}
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={1}
+                    defaultValue={stockByStore.get(store.id) ?? 0}
+                    className="w-28"
+                  />
+                </li>
+              ))}
+            </ul>
+            <Button type="submit" variant="outline">
+              Guardar stock por tienda
+            </Button>
+          </form>
         )}
       </section>
 

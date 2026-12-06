@@ -39,11 +39,13 @@ Pendiente de decisión de despliegue: Neon como PostgreSQL de producción y Verc
 - `components/auth/`: formularios de autenticación y `AuthCard`.
 - `components/catalog/`: tarjetas, filtros, paginación, valoraciones, estado de stock, precio e imágenes.
 - `components/cart/`: contador, botón de añadir, selector de cantidad, compra en ficha, vista del carrito y hook del carrito.
-- `components/layout/`: cabecera y pie públicos.
+- `components/layout/`: cabecera (con buscador) y pie públicos.
+- `components/stores/`: disponibilidad en tiendas de la ficha (ubicación, ciudad, distancia y enlaces).
 - `lib/auth/`: contraseñas, tokens, sesiones, DAL, acciones, rate limit y redirecciones seguras.
 - `lib/cart/`: `schemas.ts` (sin base de datos), `service.ts` (con base de datos), `actions.ts`, `guest-storage.ts` y `cart-client.ts` (cliente).
 - `lib/catalog/`: consultas, tipos y mapeo de filas, `page-href.ts`.
-- `lib/domain/`: `orders.ts`, `pricing.ts`, `cart.ts`, `catalog.ts`, `stock.ts`.
+- `lib/stores/`: consultas de tiendas y disponibilidad por producto.
+- `lib/domain/`: `orders.ts`, `pricing.ts`, `cart.ts`, `catalog.ts`, `stock.ts`, `stores.ts` (distancia, WhatsApp y rutas).
 - `lib/validations/`: `auth.ts` y `catalog.ts`.
 - `lib/db/client.ts`: cliente de Prisma singleton.
 - `prisma/`: `schema.prisma`, `seed.ts` y `migrations/`.
@@ -63,6 +65,8 @@ Tablas implementadas:
 - `ratings`: id, user_id, product_id, stars (`1..5`), restricción única por usuario y producto [D3].
 - `cart_items`: id, user_id, product_id, quantity (`>= 1`), price_cents (precio del momento, para avisos [D26]). Restricción única por usuario y producto.
 - `orders`, `order_items`, `order_events`: en uso desde la fase 5. `order_number_seq` genera el número de pedido.
+- `stores`: id, name (único), address, city, postal_code, phone (solo dígitos, con prefijo de país, para `wa.me`), latitude, longitude, is_active, created_at, updated_at. CHECK de latitud (-90 a 90) y longitud (-180 a 180).
+- `store_stocks`: id, store_id y product_id (cascada), quantity (`>= 0`), updated_at. Restricción única por tienda y producto. Es informativa y no descuenta `products.stock` [D31].
 
 Restricciones CHECK añadidas en la migración inicial: stock y precios no negativos, cantidades del carrito y de pedido de al menos 1, estrellas entre 1 y 5, total de pedido no negativo.
 
@@ -118,6 +122,7 @@ Fusión:
 - Ordenación: `price_asc`, `price_desc`, `rating_desc`, `rating_asc` (los productos sin valoración van al final), `brand_asc`, `brand_desc`. Por defecto, `created_at` descendente. Desempate por id para una paginación estable.
 - Paginación por desplazamiento de 12 productos [D21]. Una página fuera de rango muestra la última.
 - Todas las lecturas excluyen `deleted_at` [RF-AD-03].
+- Búsqueda `q`: texto recortado de hasta 100 caracteres. Coincide sin distinguir mayúsculas con el nombre del producto, su marca o su categoría, y se combina con los filtros [D30, RF-TI-13].
 - Los filtros forman un único formulario GET (`app/(public)/shop/page.tsx`). Funcionan sin JavaScript. En móvil se pliegan en un panel sobre el listado (`CollapsibleFilters`).
 - Caché: las funciones de consulta usan `"use cache"` con `cacheTag("products")` y `cacheLife("hours")`. Devuelven solo valores serializables. Las mutaciones de administración (fase 7) invalidarán la etiqueta.
 - Imágenes: `next/image` con `remotePatterns` para `*.public.blob.vercel-storage.com`. Sin imagen se muestra un placeholder [RNF-04].
@@ -188,9 +193,9 @@ Se guardan en `.env.local`, que no se versiona. `.env.example` lista las variabl
 - `ADMIN_EMAIL` y `ADMIN_PASSWORD`: usados por el seed para crear el administrador. `ADMIN_PASSWORD` se añadió respecto a la v1.0.
 
 ## 16. Testing y calidad
-- Integración (Vitest, `npm run test:integration`): 3 tests contra la base de datos de desarrollo. Cubren la competencia por la última unidad, el aviso de stock insuficiente y la devolución de stock al cancelar.
-- Unitarios (Vitest): 85 tests. Cubren transiciones y cancelación de pedido, cálculo de totales y conversión de euros, fusión y operaciones del carrito, avisos y comparación de carritos, validación del carrito de visitante, filtros, paginación, estado de stock, formato y URLs de paginación, y autenticación (hash, tokens, redirecciones, esquemas).
-- End-to-end (Playwright): 27 tests en Chromium. Los de pedidos cubren checkout contra reembolso, cancelación con restauración de stock, calificación tras entrega y alta de producto desde administración. Cubren registro, login, rutas protegidas, cierre de sesión, control de acceso de administración, recuperación de contraseña, catálogo (paginación, filtros, orden, baja lógica, 404), y carrito (visitante, límite de stock, fusión al login, avisos de precio y stock, aviso entre pestañas).
+- Integración (Vitest, `npm run test:integration`): 6 tests contra la base de datos de desarrollo. Cubren la competencia por la última unidad, el aviso de stock insuficiente, la devolución de stock al cancelar, la unicidad del stock por tienda, la cantidad no negativa y el rango de latitud.
+- Unitarios (Vitest): 94 tests. Cubren transiciones y cancelación de pedido, cálculo de totales y conversión de euros, fusión y operaciones del carrito, avisos y comparación de carritos, validación del carrito de visitante, filtros, paginación, estado de stock, formato y URLs de paginación, autenticación (hash, tokens, redirecciones, esquemas), distancia, enlaces de WhatsApp y de ruta, validación de tiendas y parámetro `q`.
+- End-to-end (Playwright): 31 tests en Chromium. Los de pedidos cubren checkout contra reembolso, cancelación con restauración de stock, calificación tras entrega y alta de producto desde administración. Los de tiendas cubren la búsqueda desde la cabecera, la ordenación por distancia con ubicación simulada, el filtro por ciudad sin permiso y el alta de tienda desde administración. Cubren registro, login, rutas protegidas, cierre de sesión, control de acceso de administración, recuperación de contraseña, catálogo (paginación, filtros, orden, baja lógica, 404), y carrito (visitante, límite de stock, fusión al login, avisos de precio y stock, aviso entre pestañas).
 - Los tests e2e preparan y limpian datos con `pg` (`tests/e2e/db.ts`) porque el cliente de Prisma es ESM y no carga en el runner de Playwright.
 - `playwright.config.ts` arranca `npm run dev` y carga `.env.local`.
 - Verificaciones antes de cada entrega: `npm run lint`, `npm run typecheck`, `npm test`, `npm run test:e2e` y `npm run build`.
@@ -213,8 +218,28 @@ Se guardan en `.env.local`, que no se versiona. `.env.example` lista las variabl
 - Botón de añadir al carrito de la tarjeta sustituido por el componente común `AddToCartButton`, con aviso por toast.
 - `ADMIN_PASSWORD` añadida a las variables de entorno.
 
-## 18. Pendientes
-- Aprobación de las fases 4 a 9.
+## 18. Tiendas físicas y disponibilidad (fase 10)
+Datos y consultas:
+- `getProductStoreAvailability(productId)` (`lib/stores/queries.ts`) devuelve las tiendas activas con la cantidad del producto. Si una tienda no tiene registro, cuenta como 0. Usa `"use cache"` con las etiquetas `stores` y `products`.
+- Las acciones de administración de tiendas y de stock por tienda invalidan ambas etiquetas.
+
+Ubicación:
+- El componente `StoreAvailability` pide la ubicación con la Geolocation API cuando el cliente pulsa "Usar mi ubicación". Si la deniega o falla, ofrece un selector de ciudad [D32].
+- La cabecera `Permissions-Policy` de `next.config.ts` debe permitir `geolocation=(self)`. Con `geolocation=()` el navegador bloquea la petición aunque el cliente acepte, como ocurrió en la primera ejecución de las pruebas.
+- La distancia se calcula en el navegador con la fórmula de Haversine (`lib/domain/stores.ts`). La ubicación no se guarda ni se envía al servidor [D33].
+
+Contacto:
+- WhatsApp: `https://wa.me/<teléfono>?text=<mensaje>`, con el nombre del producto y de la tienda codificados con `encodeURIComponent` [D34].
+- Cómo llegar: `https://www.google.com/maps/dir/?api=1&destination=<lat>,<lng>` [D34].
+
+Administración:
+- `/admin/stores`, `/admin/stores/new` y `/admin/stores/[id]` con `requireAdmin()`. La baja es lógica con `is_active` [RF-AD-08].
+- Stock por tienda en la ficha de producto de administración. Un campo vacío cuenta como 0 y las cantidades se validan como enteros entre 0 y 100000 [RF-AD-09].
+- Las coordenadas se validan en el servidor (latitud ±90, longitud ±180) y el teléfono se guarda solo con dígitos [D35].
+
+## 19. Pendientes
+- Aprobación de las fases 4 a 10.
+- Fase 10: cargar las tiendas reales con sus coordenadas y probar la geolocalización en producción (HTTPS).
 - Email de recuperación: configurar `RESEND_API_KEY`, `EMAIL_FROM` (dominio verificado para entregar a cualquier destinatario) y `APP_URL` en `.env.local`. Sin ellas, el email solo se escribe en la consola del servidor.
 - Imágenes de producto: probar la subida con `BLOB_READ_WRITE_TOKEN` configurado.
 - CSP en `next.config.ts`.

@@ -5,6 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { logoutAction } from "@/lib/auth/actions";
 import { getCurrentUser } from "@/lib/auth/dal";
 import { getCategories } from "@/lib/catalog/queries";
+import { SearchForm } from "@/components/layout/search-form";
 
 // Las partes que dependen de la sesión o de datos van en Suspense para que la cabecera se prerenderice.
 
@@ -78,12 +79,16 @@ export function SiteHeader() {
           </nav>
         </div>
 
+        <SearchForm className="hidden max-w-xs flex-1 md:flex" />
         <div className="flex items-center gap-3">
           <CartCount />
           <Suspense fallback={null}>
             <AccountMenu />
           </Suspense>
         </div>
+      </div>
+      <div className="border-t px-4 py-2 md:hidden">
+        <SearchForm />
       </div>
       <nav aria-label="Categorías" className="flex gap-5 overflow-x-auto border-t px-4 py-2 md:hidden">
         <Link href="/shop" className="whitespace-nowrap text-sm font-medium">

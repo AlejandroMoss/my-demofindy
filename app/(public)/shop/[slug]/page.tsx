@@ -7,7 +7,9 @@ import { PriceTag } from "@/components/catalog/price-tag";
 import { ProductImage } from "@/components/catalog/product-image";
 import { RatingStars } from "@/components/catalog/rating-stars";
 import { StockBadge } from "@/components/catalog/stock-badge";
+import { StoreAvailability } from "@/components/stores/store-availability";
 import { getProductBySlug } from "@/lib/catalog/queries";
+import { getProductStoreAvailability } from "@/lib/stores/queries";
 
 // Se renderiza en cada petición para que el 404 de un producto inexistente tenga código de estado real.
 export const instant = false;
@@ -24,6 +26,7 @@ export default async function ProductPage({ params }: PageProps) {
   }
 
   const [mainImage, ...otherImages] = product.imageUrls;
+  const stores = await getProductStoreAvailability(product.id);
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-8 px-4 py-8 pb-24 md:px-6 md:pb-8">
@@ -109,6 +112,8 @@ export default async function ProductPage({ params }: PageProps) {
               {product.description}
             </p>
           </div>
+
+          <StoreAvailability productName={product.name} stores={stores} />
         </section>
       </div>
     </main>

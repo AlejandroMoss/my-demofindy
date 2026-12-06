@@ -1,6 +1,6 @@
 # Especificación funcional: Findy (MVP)
 
-Estado: v2.0, final. Sustituye a la v1.1. Incorpora los requisitos de avisos del carrito (RF-TI-10 a RF-TI-12) y las reglas asociadas.
+Estado: v2.1. Sustituye a la v2.0. Incorpora la búsqueda de producto y la disponibilidad en tiendas físicas (RF-TI-13 a RF-TI-16, RF-AD-08, RF-AD-09, RN-11 y RN-12).
 Fuente: `provisional.md`.
 Las decisiones de la sección 10 se referencian con [D#] en el texto. Las referencias [RF-], [RN-] y [RNF-] apuntan a los requisitos de este documento.
 
@@ -8,7 +8,7 @@ Las decisiones de la sección 10 se referencian con [D#] en el texto. Las refere
 Findy es una tienda online que permite a los clientes explorar un catálogo de productos, comprarlos mediante carrito y checkout, y consultar su perfil y pedidos. Los administradores gestionan el catálogo, las marcas, las categorías y los pedidos.
 
 ## 2. Alcance del MVP
-Módulos incluidos: landing, autenticación, tienda, carrito, checkout, perfil de usuario y administración.
+Módulos incluidos: landing, autenticación, tienda, búsqueda y disponibilidad en tiendas físicas, carrito, checkout, perfil de usuario y administración.
 
 ## 3. Fuera de alcance
 - Reseñas escritas por los usuarios (solo calificación numérica).
@@ -54,6 +54,10 @@ Módulos incluidos: landing, autenticación, tienda, carrito, checkout, perfil d
 - RF-TI-10: Aviso de cambio de precio. Si el precio de un producto del carrito cambió desde que se añadió, el carrito muestra el precio anterior y el actual. El aviso aparece una vez y después el carrito usa el precio vigente [D26].
 - RF-TI-11: Aviso de stock. Si el stock baja por debajo de la cantidad del carrito, la cantidad se ajusta al stock disponible. Si el producto deja de estar disponible, se retira del carrito. En ambos casos se avisa junto a la línea afectada [D27].
 - RF-TI-12: Aviso entre pestañas. Si el carrito cambia en otra pestaña del mismo navegador, la página del carrito lo indica [D28].
+- RF-TI-13: Búsqueda por texto desde la cabecera. Busca en el nombre del producto, la marca y la categoría, sin distinguir mayúsculas, y los resultados se combinan con los filtros de la tienda [D30].
+- RF-TI-14: Disponibilidad en tiendas en la ficha de producto. Lista las tiendas activas con las unidades disponibles de ese producto, o indica "Agotado en esta tienda" [D31].
+- RF-TI-15: Ubicación del cliente. El cliente puede usar la ubicación de su navegador para ver las tiendas ordenadas por distancia. Si no la concede, puede elegir una ciudad para filtrar las tiendas [D32, D33].
+- RF-TI-16: Contacto y llegada. Cada tienda muestra su dirección, un enlace para escribir por WhatsApp con el nombre del producto y un enlace para ver cómo llegar [D34].
 
 ### 5.4 Carrito y checkout (RF-CH)
 - RF-CH-01: Requiere sesión iniciada. El registro es obligatorio para comprar [D8].
@@ -79,6 +83,8 @@ Módulos incluidos: landing, autenticación, tienda, carrito, checkout, perfil d
 - RF-AD-05: Cambio de estado de un pedido, siguiendo las transiciones de la sección 7.
 - RF-AD-06: Crear, editar y eliminar marcas. Cada producto tiene una marca [D1].
 - RF-AD-07: Crear, editar y eliminar categorías de un nivel, sin subcategorías [D2].
+- RF-AD-08: Crear, editar y dar de baja tiendas físicas: nombre, dirección, ciudad, código postal, teléfono de WhatsApp, coordenadas (latitud y longitud) y estado activo [D35]. Una tienda inactiva no se muestra a los clientes.
+- RF-AD-09: Registrar las unidades de cada producto en cada tienda activa, desde la ficha del producto. Es información para el cliente y no cambia el stock de la venta online [D31].
 
 ## 6. Reglas de negocio
 - RN-01: Precios en EUR con IVA incluido. El envío es gratuito [D13, D14].
@@ -91,6 +97,8 @@ Módulos incluidos: landing, autenticación, tienda, carrito, checkout, perfil d
 - RN-08: Los reembolsos se gestionan fuera del sistema [D15].
 - RN-09: El precio que se cobra es el vigente en el momento de confirmar el pedido. Los avisos del carrito informan al cliente, pero el checkout revalida precio y stock antes de crear el pedido [D29].
 - RN-10: Los cambios de precio y stock se avisan al cliente una vez, cuando los detecta el carrito [D26, D27].
+- RN-11: La disponibilidad en tienda es informativa. No descuenta el stock de la venta online ni cambia el stock de `products`, y se actualiza a mano desde administración [D31].
+- RN-12: La ubicación del cliente se usa solo en su navegador. No se guarda ni se envía al servidor [D33].
 
 ## 7. Estados del pedido
 Estados: Pendiente, Pagado, Enviado, Entregado, Cancelado.
@@ -113,6 +121,7 @@ El cliente puede cancelar solo en Pendiente o Pagado. El administrador puede cam
 - Un único idioma (español) y una única moneda (EUR).
 - Las imágenes de producto se suben como archivo desde administración, y cada producto puede tener varias [D7].
 - La única notificación por email es la confirmación de pedido [D17].
+- La disponibilidad en tiendas depende de que el administrador mantenga las unidades al día. La geolocalización requiere HTTPS y el permiso del cliente; sin ellos, la ficha sigue funcionando con el selector de ciudad.
 
 ## 10. Decisiones confirmadas
 - D1: Las marcas son una entidad gestionada desde administración (RF-AD-06).
@@ -144,3 +153,10 @@ El cliente puede cancelar solo en Pendiente o Pagado. El administrador puede cam
 - D27: Cambio de stock. La cantidad se ajusta al stock, o el producto se retira si ya no está disponible, con aviso junto a la línea (RF-TI-11).
 - D28: Cambios desde otra pestaña. La página del carrito avisa cuando otra pestaña lo modifica (RF-TI-12).
 - D29: El pedido se cobra al precio vigente al confirmar, y el checkout revalida precio y stock (RN-09).
+- D30: Búsqueda por texto desde la cabecera, sobre nombre, marca y categoría (RF-TI-13).
+- D31: La disponibilidad por tienda es informativa y separada del stock online (RF-TI-14, RF-AD-09, RN-11).
+- D32: La ubicación se obtiene con la geolocalización del navegador, con selector de ciudad como alternativa (RF-TI-15).
+- D33: La ubicación del cliente no se guarda ni se envía al servidor (RF-TI-15, RN-12).
+- D34: Contacto por WhatsApp con mensaje prellenado y enlace de ruta de Google Maps (RF-TI-16).
+- D35: Las coordenadas de cada tienda se introducen a mano en administración (RF-AD-08).
+- D36: Con ubicación, las tiendas se ordenan por distancia. Sin ella, por ciudad y nombre (RF-TI-15).

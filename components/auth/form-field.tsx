@@ -9,9 +9,10 @@ interface FormFieldProps {
   autoComplete?: string;
   defaultValue?: string;
   error?: string;
+  inputMode?: "decimal" | "tel";
 }
 
-export function FormField({ id, name, label, type = "text", autoComplete, defaultValue, error }: FormFieldProps) {
+export function FormField({ id, name, label, type = "text", autoComplete, defaultValue, error, inputMode }: FormFieldProps) {
   const errorId = `${id}-error`;
   return (
     <div className="space-y-2">
@@ -21,6 +22,7 @@ export function FormField({ id, name, label, type = "text", autoComplete, defaul
         name={name}
         type={type}
         autoComplete={autoComplete}
+        inputMode={inputMode}
         defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}

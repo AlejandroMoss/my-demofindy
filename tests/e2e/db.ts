@@ -136,6 +136,53 @@ export async function findProductStock(slug: string): Promise<number> {
   return result.rows[0].stock;
 }
 
+export interface NewStore {
+  name: string;
+  address: string;
+  city: string;
+  postalCode: string;
+  phone: string;
+  latitude: number;
+  longitude: number;
+  isActive?: boolean;
+}
+
+export async function insertStore(store: NewStore): Promise<string> {
+  const result = await getPool().query<{ id: string }>(
+    `INSERT INTO stores (id, name, address, city, postal_code, phone, latitude, longitude, is_active, updated_at)
+     VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6, $7, $8, now())
+     RETURNING id`,
+    [
+      store.name,
+      store.address,
+      store.city,
+      store.postalCode,
+      store.phone,
+      store.latitude,
+      store.longitude,
+      store.isActive ?? true,
+    ],
+  );
+  return result.rows[0].id;
+}
+
+export async function insertStoreStock(storeId: string, productId: string, quantity: number): Promise<void> {
+  await getPool().query(
+    `INSERT INTO store_stocks (id, store_id, product_id, quantity, updated_at) VALUES (gen_random_uuid(), $1, $2, $3, now())`,
+    [storeId, productId, quantity],
+  );
+}
+
+export async function findStoreIdByName(name: string): Promise<string | null> {
+  const result = await getPool().query<{ id: string }>(`SELECT id FROM stores WHERE name = $1`, [name]);
+  return result.rows[0]?.id ?? null;
+}
+
+export async function deleteStores(storeIds: string[]): Promise<void> {
+  if (storeIds.length === 0) return;
+  await getPool().query(`DELETE FROM stores WHERE id = ANY($1::uuid[])`, [storeIds]);
+}
+
 export async function closeDb(): Promise<void> {
   await pool?.end();
   pool = undefined;

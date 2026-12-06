@@ -7,6 +7,7 @@ import type { AuthFormState } from "@/lib/auth/form-state";
 import { prisma } from "@/lib/db/client";
 import { deleteProductImage, uploadProductImage } from "@/lib/storage/images";
 import { fieldErrorsFromZod } from "@/lib/validations/auth";
+import { parseCoordinate, storeSchema } from "@/lib/validations/stores";
 import {
   brandSchema,
   categorySchema,
@@ -245,4 +246,80 @@ export async function archiveProductAction(formData: FormData): Promise<void> {
   await prisma.product.update({ where: { id: text(formData, "id") }, data: { deletedAt: new Date() } });
   updateTag("products");
   redirect("/admin/products?saved=1");
+}
+
+// --- Tiendas (RF-AD-08) e inventario por tienda (RF-AD-09) ---
+
+function storeInput(formData: FormData) {
+  return {
+    name: text(formData, "name"),
+    address: text(formData, "address"),
+    city: text(formData, "city"),
+    postalCode: text(formData, "postalCode"),
+    phone: text(formData, "phone"),
+    latitude: text(formData, "latitude"),
+    longitude: text(formData, "longitude"),
+    isActive: formData.get("isActive") === "on",
+  };
+}
+
+export async function saveStoreAction(_previous: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  await requireAdmin();
+  const id = text(formData, "id");
+  const parsed = storeSchema.safeParse(storeInput(formData));
+  if (!parsed.success) return { fieldErrors: fieldErrorsFromZod(parsed.error) };
+
+  const latitude = parseCoordinate(parsed.data.latitude, 90);
+  const longitude = parseCoordinate(parsed.data.longitude, 180);
+  if (latitude === null || longitude === null) return { message: "Revisa las coordenadas de la tienda." };
+
+  const data = { ...parsed.data, latitude, longitude };
+  try {
+    if (id) await prisma.store.update({ where: { id }, data });
+    else await prisma.store.create({ data });
+  } catch (error) {
+    if (isUniqueViolation(error)) return { fieldErrors: { name: "Ya existe una tienda con este nombre." } };
+    console.error(error);
+    return { message: GENERIC_ERROR };
+  }
+
+  // Las tiendas aparecen en la ficha de cada producto, por eso se invalidan ambas etiquetas.
+  updateTag("stores");
+  updateTag("products");
+  redirect("/admin/stores?saved=1");
+}
+
+/** Guarda las unidades de un producto en cada tienda. Los campos vacíos cuentan como 0. */
+export async function updateProductStoreStockAction(formData: FormData): Promise<void> {
+  await requireAdmin();
+  const productId = text(formData, "productId");
+  const rows = [...formData.entries()]
+    .filter(([key]) => key.startsWith("stock-"))
+    .map(([key, value]) => ({
+      storeId: key.slice("stock-".length),
+      quantity: typeof value === "string" && value.trim() !== "" ? Number(value) : 0,
+    }));
+
+  if (rows.some(({ quantity }) => !Number.isInteger(quantity) || quantity < 0 || quantity > 100000)) {
+    back(`/admin/products/${productId}`, "error", "Las cantidades deben ser números enteros entre 0 y 100000.");
+  }
+
+  try {
+    await prisma.$transaction(
+      rows.map(({ storeId, quantity }) =>
+        prisma.storeStock.upsert({
+          where: { storeId_productId: { storeId, productId } },
+          create: { storeId, productId, quantity },
+          update: { quantity },
+        }),
+      ),
+    );
+  } catch (error) {
+    console.error(error);
+    back(`/admin/products/${productId}`, "error", GENERIC_ERROR);
+  }
+
+  updateTag("stores");
+  updateTag("products");
+  redirect(`/admin/products/${productId}?saved=1`);
 }

@@ -30,6 +30,13 @@ export const catalogParamsSchema = z.object({
   minRating: z
     .preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(5).optional())
     .catch(undefined),
+  // Búsqueda libre: se recorta y se limita a 100 caracteres. Vacío equivale a sin búsqueda.
+  q: z
+    .preprocess(
+      (value) => (typeof value === "string" ? value.trim().slice(0, 100) : undefined),
+      z.string().min(1).optional(),
+    )
+    .catch(undefined),
   sort: z.preprocess(emptyToUndefined, z.enum(SORT_OPTIONS).optional()).catch(undefined),
   page: z
     .preprocess(emptyToUndefined, z.coerce.number().int().min(1).optional())

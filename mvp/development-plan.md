@@ -25,6 +25,7 @@ El MVP está terminado cuando se cumplen todos estos criterios:
 | 7. Administración | Implementada, pendiente de aprobación | Marcas, categorías, productos con imágenes en Blob, pedidos. |
 | 8. Experiencia y accesibilidad | Implementada, pendiente de aprobación | Filtros plegables, barra de compra móvil, objetivos táctiles de 44 px. |
 | 9. QA y despliegue | Parcial | Cabeceras, integración, e2e y build hechos. Despliegue pendiente. |
+| 10. Búsqueda y tiendas | Implementada, pendiente de aprobación | Búsqueda por texto, disponibilidad por tienda con ubicación, WhatsApp y administración de tiendas. |
 
 ## 3. Estrategia de ejecución
 Las fases se ejecutan en orden, salvo donde se indica paralelismo. Cada fase termina con sus criterios de aceptación cumplidos antes de pasar a la siguiente. Los commits se hacen solo cuando se soliciten explícitamente.
@@ -164,6 +165,16 @@ Tareas:
 Entregable: aplicación desplegada y verificada en producción.
 Criterios de aceptación: todos los tests e2e en verde, build de producción correcto y smoke test completado.
 
+### Fase 10: Búsqueda y disponibilidad en tiendas (implementada, pendiente de aprobación)
+Objetivo: que el cliente encuentre un producto rápido y sepa en qué tienda cercana está disponible, sin recorrer tiendas ni llamar a ciegas.
+Tareas:
+- Búsqueda por texto desde la cabecera, sobre nombre, marca y categoría (RF-TI-13).
+- Disponibilidad por tienda en la ficha, con ubicación del navegador y selector de ciudad como alternativa (RF-TI-14, RF-TI-15).
+- Dirección, enlace de WhatsApp con el producto y enlace de ruta en cada tienda (RF-TI-16).
+- Administración de tiendas y de unidades por tienda desde la ficha de producto (RF-AD-08, RF-AD-09).
+Entregable: búsqueda de producto y tiendas cercanas con disponibilidad.
+Criterios de aceptación: RF-TI-13 a RF-TI-16, RF-AD-08, RF-AD-09, RN-11 y RN-12 cubiertos por pruebas unitarias, de integración y e2e.
+
 ## 5. Trazabilidad de requisitos
 - Fase 2: RF-AU-01 a RF-AU-06, RF-PE-05 (acción).
 - Fase 3: RF-LP-01 a RF-LP-04, RF-TI-01 a RF-TI-04, RF-TI-09.
@@ -173,6 +184,7 @@ Criterios de aceptación: todos los tests e2e en verde, build de producción cor
 - Fase 7: RF-AD-01 a RF-AD-07.
 - Fase 8: RNF-01, RNF-02, RNF-04, RNF-05.
 - Fase 9: RNF-03 (verificación), seguridad y despliegue.
+- Fase 10: RF-TI-13 a RF-TI-16, RF-AD-08, RF-AD-09, RN-11, RN-12.
 
 ## 6. Riesgos y mitigaciones
 - Next.js 16 y Cache Components: `"use cache"` no puede leer cookies, y las rutas con datos de sesión necesitan `Suspense` o `instant = false`. Mitigación: patrón documentado en TS sección 14 y verificado con el build.

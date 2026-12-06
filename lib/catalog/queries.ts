@@ -48,6 +48,14 @@ const productSelect = {
 function buildWhere(params: CatalogParams): Prisma.ProductWhereInput {
   const where: Prisma.ProductWhereInput = { deletedAt: null };
 
+  if (params.q) {
+    // La búsqueda coincide con el nombre del producto, su marca o su categoría.
+    where.OR = [
+      { name: { contains: params.q, mode: "insensitive" } },
+      { brand: { name: { contains: params.q, mode: "insensitive" } } },
+      { category: { name: { contains: params.q, mode: "insensitive" } } },
+    ];
+  }
   if (params.category) {
     where.category = { slug: params.category };
   }

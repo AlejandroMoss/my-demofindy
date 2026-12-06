@@ -37,6 +37,7 @@ async function ShopContent({ searchParams }: PageProps) {
 
   return (
     <form action="/shop" method="get" className="grid gap-8 lg:grid-cols-[256px_1fr]">
+      {params.q ? <input type="hidden" name="q" value={params.q} /> : null}
       <CollapsibleFilters>
         <ShopFilters categories={categories} brands={brands} params={params} />
       </CollapsibleFilters>
@@ -45,6 +46,11 @@ async function ShopContent({ searchParams }: PageProps) {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-sm text-muted-foreground" aria-live="polite">
             {catalog.total} {catalog.total === 1 ? "producto" : "productos"}
+            {params.q ? (
+              <>
+                {" "}para <span className="font-medium text-foreground">“{params.q}”</span>
+              </>
+            ) : null}
           </p>
 
           <div className="flex items-center gap-2">
